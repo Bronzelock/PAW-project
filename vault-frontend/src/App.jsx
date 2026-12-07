@@ -1,6 +1,10 @@
 import { useState, useEffect } from 'react';
 import StlViewer from './StlViewer';
 
+const PREDEFINED_TAGS = [
+  'mechanical', 'figurine', 'gadget', 'tool', 'prototype', 'architecture', 'decoration', 'art'
+];
+
 function App() {
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [isRegisterMode, setIsRegisterMode] = useState(false);
@@ -23,6 +27,10 @@ function App() {
   const [searchQuery, setSearchQuery] = useState('');
   const [activeTab, setActiveTab] = useState('all');
   const [sortBy, setSortBy] = useState('newest');
+
+  const [selectedTags, setSelectedTags] = useState([]);
+  const [customTagInput, setCustomTagInput] = useState('');
+  const [activeTagFilter, setActiveTagFilter] = useState('');
 
   const getUserIdFromToken = (token) => {
     try {
@@ -108,10 +116,17 @@ const handleUpload = async () => {
       return;
     }
 
+    const customTags = customTagInput
+    .split(',')
+    .map((t) => t.trim().toLowerCase())
+    .filter((t) => t.length > 0);
+    const allTags = [...new Set([...selectedTags, ...customTags])];
+
     const formData = new FormData();
     formData.append('title', uploadTitle);
     formData.append('description', uploadDescription);
     formData.append('file', uploadFile); 
+    formData.append('tags', allTags.join(','));
 
     try {
       const token = localStorage.getItem('token');
@@ -126,6 +141,8 @@ const handleUpload = async () => {
         setUploadTitle('');
         setUploadDescription('');
         setUploadFile(null);
+        setSelectedTags([]);
+        setCustomTagInput('');
         fetchModels();
       } else {
         const data = await response.json();
@@ -176,6 +193,12 @@ const handleUpload = async () => {
     window.open(fileUrl, '_blank');
   };
 
+  const togglePredefinedTag = (tag) => {
+    setSelectedTags((prev) =>
+    prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag]
+    );
+  };
+
   const filteredModels = models
     .filter((model) => {
       const authorId = model.userId?._id || model.userId;
@@ -183,12 +206,14 @@ const handleUpload = async () => {
 
       if (activeTab === 'mine' && authorId !== currentUserId) return false;
       if (activeTab === 'liked' && !likesArray.includes(currentUserId)) return false;
+      if (activeTagFilter && !(model.tags || []).includes(activeTagFilter)) return false;
 
       if (searchQuery.trim() !== '') {
         const q = searchQuery.toLowerCase();
         const matchTitle = model.title?.toLowerCase().includes(q);
         const matchDesc = model.description?.toLowerCase().includes(q);
-        if (!matchTitle && !matchDesc) return false;
+        const matchTags = (model.tags || []).some((t) => t.toLowerCase().includes(q));
+        if (!matchTitle && !matchDesc && !matchTags) return false;
       }
 
       return true;
@@ -294,6 +319,34 @@ const handleUpload = async () => {
           </div>
         </div>
 
+        <div className="mt-4 pt-4 border-t border-base-content/10">
+          <p className="text-xs font-semibold uppercase opacity-60 mb-2">Tags (Select or add custom)</p>
+          <div className="flex flex-wrap gap-2 mb-3">
+            {PREDEFINED_TAGS.map((tag) => {
+              const isSelected = selectedTags.includes(tag);
+              return (
+                <button
+                  key={tag}
+                  type="button"
+                  onClick={() => togglePredefinedTag(tag)}
+                  className={`badge badge-lg cursor-pointer transition ${
+                    isSelected ? 'badge-primary' : 'badge-outline opacity-70 hover:opacity-100'
+                  }`}
+                >
+                  #{tag}
+                </button>
+              );
+            })}
+          </div>
+          <input
+            type="text"
+            placeholder="Custom tags separated by commas (e.g. cosplay, medieval, starwars)..."
+            className="input input-bordered input-sm w-full"
+            value={customTagInput}
+            onChange={(e) => setCustomTagInput(e.target.value)}
+          />
+        </div>
+
         <div className="flex flex-col md:flex-row justify-between items-center gap-4 mb-4">
           <div role="tablist" className="tabs tabs-boxed">
             <button 
@@ -338,6 +391,16 @@ const handleUpload = async () => {
           </div>
         </div>
 
+        {activeTagFilter && (
+          <div className="flex items-center gap-2 mb-3">
+            <span className="text-sm opacity-70">Filtering by tag:</span>
+            <span className="badge badge-primary gap-2 py-3">
+              #{activeTagFilter}
+              <button onClick={() => setActiveTagFilter('')} className="font-bold hover:text-error">✕</button>
+            </span>
+          </div>
+        )}
+
         <div className="card bg-base-100 shadow border overflow-hidden">
           <table className="table">
             <thead className="bg-base-200">
@@ -350,7 +413,7 @@ const handleUpload = async () => {
                 <th>Action</th>
               </tr>
             </thead>
-<tbody>
+            <tbody>
               {models.length === 0 ? (
                 <tr><td colSpan="6" className="text-center">No models found in the repository.</td></tr>
               ) : (
@@ -367,6 +430,19 @@ const handleUpload = async () => {
                         <div className="font-bold">{model.title}</div>
                         <div className="text-xs opacity-50 mb-1">{model.description}</div>
                         <div className="text-xs text-primary">By: {authorEmail}</div>
+                        {model.tags && model.tags.length > 0 && (
+                          <div className="flex flex-wrap gap-1 mt-1">
+                            {model.tags.map((tag) => (
+                              <button
+                                key={tag}
+                                onClick={() => setActiveTagFilter(tag)}
+                                className="badge badge-xs badge-outline hover:badge-primary cursor-pointer"
+                              >
+                                #{tag}
+                              </button>
+                            ))}
+                          </div>
+                        )}
                       </td>
                       <td>
                         <span className={`badge ${model.status === 'analyzed' ? 'badge-success' : 'badge-warning'} gap-2`}>

@@ -3,7 +3,7 @@ const { uploadToCloudinary, deleteFromCloudinary } = require('../services/cloudi
 
 const addModel = async (req, res) => {
     try {
-        const {title, description} = req.body;
+        const {title, description, tags} = req.body;
         if (!title) {
             return res.status(400).json({error: 'Title of a model is required'});
         }
@@ -19,6 +19,16 @@ const addModel = async (req, res) => {
         let volume = 0;
         let dimensions = '';
 
+        let parsedTags = [];
+        if (tags) {
+            const rawTags = Array.isArray(tags) ? tags : tags.split(',');
+            parsedTags = [...new Set(
+                rawTags
+                    .map(t => t.trim().toLowerCase())
+                    .filter(t => t.length > 0)
+            )];
+        }
+        
         try {
             const goResponse = await fetch('http://localhost:8080/analyze', {
                 method: 'POST',
@@ -46,7 +56,8 @@ const addModel = async (req, res) => {
             userId: loggedUserId,
             status: finalStatus,
             volume,
-            dimensions
+            dimensions,
+            tags: parsedTags
         });
         await newModel.save()
         return res.status(201).json({message: 'Model created succeessfully'});
@@ -57,10 +68,13 @@ const addModel = async (req, res) => {
 };
 const viewModels = async (req, res) => {
     try {
-        const {title} = req.query;
+        const {title, tag} = req.query;
         let queryFilter = {};
         if (title) {
             queryFilter.title = {$regex: title, $options: 'i'};
+        }
+        if (tag) {
+        queryFilter.tags = tag.toLowerCase();
         }
         const modelsToShow = await VaultModel.find(queryFilter).populate('userId', 'email');
         return res.status(200).json(modelsToShow);

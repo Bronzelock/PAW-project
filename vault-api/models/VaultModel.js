@@ -36,6 +36,11 @@ const vaultModelSchema = new mongoose.Schema({
     likes: [{
         type: mongoose.Schema.Types.ObjectId,
         ref: 'User'
+    }],
+    tags: [{
+        type: String,
+        trim: true,
+        lowercase: true
     }]
 }, {
     timestamps: true
