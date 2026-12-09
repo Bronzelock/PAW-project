@@ -7,13 +7,25 @@ const addModel = async (req, res) => {
         if (!title) {
             return res.status(400).json({error: 'Title of a model is required'});
         }
-        if (!req.file) {
+
+        const stlFile = req.files?.['file']?.[0];
+        const thumbFile = req.files?.['thumbnail']?.[0];
+        
+        if (!stlFile) {
             return res.status(400).json({error: 'No 3D file uploaded'});
         }
         const loggedUserId = req.user.userId;
 
-        const cloudinaryResult = await uploadToCloudinary(req.file.buffer, req.file.originalname);
+        const cloudinaryResult = await uploadToCloudinary(stlFile.buffer, stlFile.originalname, 'raw', 'models');
         const fileUrl = cloudinaryResult.secure_url;
+
+        let thumbnailUrl = '';   
+        let thumbnailCloudinaryId = '';
+        if (thumbFile) {
+            const thumbResult = await uploadToCloudinary(thumbFile.buffer, thumbFile.originalname, 'image', 'thumbnails');
+            thumbnailUrl = thumbResult.secure_url;
+            thumbnailCloudinaryId = thumbResult.public_id;
+        }
 
         let finalStatus = 'pending';
         let volume = 0;
@@ -53,6 +65,8 @@ const addModel = async (req, res) => {
             description,
             fileUrl: cloudinaryResult.secure_url,
             cloudinaryId: cloudinaryResult.public_id,
+            thumbnailUrl,
+            thumbnailCloudinaryId,
             userId: loggedUserId,
             status: finalStatus,
             volume,
@@ -97,6 +111,9 @@ const deleteModel = async (req, res) => {
         }
         if (modelToDelete.fileUrl) {
             await deleteFromCloudinary(modelToDelete.cloudinaryId);
+        }
+        if (modelToDelete.thumbnailCloudinaryId) {
+            await deleteFromCloudinary(modelToDelete.thumbnailCloudinaryId, 'image');
         }
         await VaultModel.findByIdAndDelete(modelId);
         return res.status(200).json({message: 'Model successfully removed'});

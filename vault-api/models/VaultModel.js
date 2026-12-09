@@ -17,6 +17,14 @@ const vaultModelSchema = new mongoose.Schema({
     cloudinaryId: {
         type: String
     },
+    thumbnailUrl: {
+        type: String,
+        default: ''
+    },
+    thumbnailCloudinaryId: {
+        type: String,
+        default: ''
+    },
     userId: {
         type: mongoose.Schema.Types.ObjectId,
         ref: 'User',

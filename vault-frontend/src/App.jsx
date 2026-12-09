@@ -32,6 +32,9 @@ function App() {
   const [customTagInput, setCustomTagInput] = useState('');
   const [activeTagFilter, setActiveTagFilter] = useState('');
 
+  const [uploadThumbnail, setUploadThumbnail] = useState(null);
+  const [previewTab, setPreviewTab] = useState('3d');
+
   const getUserIdFromToken = (token) => {
     try {
       const payload = JSON.parse(atob(token.split('.')[1]));
@@ -127,6 +130,9 @@ const handleUpload = async () => {
     formData.append('description', uploadDescription);
     formData.append('file', uploadFile); 
     formData.append('tags', allTags.join(','));
+    if (uploadThumbnail) {
+      formData.append('thumbnail', uploadThumbnail);
+    }
 
     try {
       const token = localStorage.getItem('token');
@@ -141,6 +147,7 @@ const handleUpload = async () => {
         setUploadTitle('');
         setUploadDescription('');
         setUploadFile(null);
+        setUploadThumbnail(null);
         setSelectedTags([]);
         setCustomTagInput('');
         fetchModels();
@@ -290,7 +297,7 @@ const handleUpload = async () => {
           <button className="btn btn-error" onClick={() => {localStorage.removeItem('token'); setIsLoggedIn(false)}}>Logout</button>
         </div>
 
-<div className="card bg-base-100 shadow border p-6 mb-8">
+    <div className="card bg-base-100 shadow border p-6 mb-8">
           <h2 className="text-xl font-bold mb-4">Upload New Model</h2>
           <div className="flex flex-col xl:flex-row gap-4 w-full">
             <input 
@@ -307,12 +314,21 @@ const handleUpload = async () => {
               value={uploadDescription}
               onChange={(e) => setUploadDescription(e.target.value)}
             />
+            <label className="text-xs opacity-60 mb-1">3D Model (.stl) *</label>
             <input 
               type="file" 
               accept=".stl" 
-              className="file-input file-input-bordered flex-1" 
+              className="file-input file-input-bordered w-full" 
               onChange={(e) => setUploadFile(e.target.files[0])}
             />
+            <label className="text-xs opacity-60 mb-1">Preview Image (optional)</label>
+            <input 
+              type="file" 
+              accept="image/*" 
+              className="file-input file-input-bordered w-full" 
+              onChange={(e) => setUploadThumbnail(e.target.files[0])}
+            />
+
             <button className="btn btn-success whitespace-nowrap" onClick={handleUpload}>
               Upload
             </button>
@@ -414,7 +430,7 @@ const handleUpload = async () => {
               </tr>
             </thead>
             <tbody>
-              {models.length === 0 ? (
+              {filteredModels.length === 0 ? (
                 <tr><td colSpan="6" className="text-center">No models found in the repository.</td></tr>
               ) : (
                 filteredModels.map((model) => {
@@ -427,22 +443,39 @@ const handleUpload = async () => {
                   return (
                     <tr key={model._id}>
                       <td>
-                        <div className="font-bold">{model.title}</div>
-                        <div className="text-xs opacity-50 mb-1">{model.description}</div>
-                        <div className="text-xs text-primary">By: {authorEmail}</div>
-                        {model.tags && model.tags.length > 0 && (
-                          <div className="flex flex-wrap gap-1 mt-1">
-                            {model.tags.map((tag) => (
-                              <button
-                                key={tag}
-                                onClick={() => setActiveTagFilter(tag)}
-                                className="badge badge-xs badge-outline hover:badge-primary cursor-pointer"
-                              >
-                                #{tag}
-                              </button>
-                            ))}
+                        <div className="flex items-start gap-3">
+                          {model.thumbnailUrl ? (
+                            <img
+                              src={model.thumbnailUrl}
+                              alt={model.title}
+                              onClick={() => { setPreviewModel(model); setPreviewTab('photo'); }}
+                              className="w-14 h-14 rounded-lg object-cover border border-base-content/10 cursor-pointer hover:opacity-80 shrink-0"
+                              title="Click to view photo"
+                            />
+                          ) : (
+                            <div className="w-14 h-14 rounded-lg bg-base-200 flex items-center justify-center text-xs font-bold opacity-40 shrink-0">
+                              3D
+                            </div>
+                          )}
+                          <div>
+                            <div className="font-bold">{model.title}</div>
+                            <div className="text-xs opacity-50 mb-1">{model.description}</div>
+                            <div className="text-xs text-primary">By: {authorEmail}</div>
+                            {model.tags && model.tags.length > 0 && (
+                              <div className="flex flex-wrap gap-1 mt-1">
+                                {model.tags.map((tag) => (
+                                  <button
+                                    key={tag}
+                                    onClick={() => setActiveTagFilter(tag)}
+                                    className="badge badge-xs badge-outline hover:badge-primary cursor-pointer"
+                                  >
+                                    #{tag}
+                                  </button>
+                                ))}
+                              </div>
+                            )}
                           </div>
-                        )}
+                        </div>
                       </td>
                       <td>
                         <span className={`badge ${model.status === 'analyzed' ? 'badge-success' : 'badge-warning'} gap-2`}>
@@ -466,7 +499,7 @@ const handleUpload = async () => {
                       <td>
                         <div className="flex items-center gap-2">
                           <button className="btn btn-sm btn-info" onClick={() => handleDownload(model.fileUrl)}>Download</button>
-                          <button className="btn btn-sm btn-secondary" onClick={() => setPreviewModel(model)}>Preview 3D</button>
+                          <button className="btn btn-sm btn-secondary" onClick={() => { setPreviewModel(model); setPreviewTab('3d'); }}>Preview 3D</button>
                           {isOwner ? (
                             <button className="btn btn-sm btn-error" onClick={() => handleDelete(model._id)}>Delete</button>
                           ) : (
@@ -481,26 +514,56 @@ const handleUpload = async () => {
             </tbody>
           </table>
         </div>
-          {previewModel && (
-            <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4">
-              <div className="card bg-base-100 shadow-2xl border w-full max-w-2xl p-6">
-                <div className="flex justify-between items-center mb-4">
-                  <div>
-                    <h3 className="text-xl font-bold">{previewModel.title}</h3>
-                    <p className="text-xs opacity-60">Dimensions: {previewModel.dimensions} | Volume: {previewModel.volume?.toFixed(2)} mm³</p>
-                  </div>
-                  <button className="btn btn-sm btn-circle btn-ghost" onClick={() => setPreviewModel(null)}>✕</button>
+        {previewModel && (
+          <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4">
+            <div className="card bg-base-100 shadow-2xl border w-full max-w-2xl p-6">
+              <div className="flex justify-between items-center mb-4">
+                <div>
+                  <h3 className="text-xl font-bold">{previewModel.title}</h3>
+                  <p className="text-xs opacity-60">
+                    Dimensions: {previewModel.dimensions} | Volume: {previewModel.volume?.toFixed(2)} mm³
+                  </p>
                 </div>
+                <button className="btn btn-sm btn-circle btn-ghost" onClick={() => setPreviewModel(null)}>✕</button>
+              </div>
 
-              <StlViewer fileUrl={previewModel.fileUrl} />
+              {previewModel.thumbnailUrl && (
+                <div className="tabs tabs-boxed mb-3 w-fit">
+                  <button
+                    className={`tab tab-sm ${previewTab === '3d' ? 'tab-active' : ''}`}
+                    onClick={() => setPreviewTab('3d')}
+                  >
+                    Interactive 3D
+                  </button>
+                  <button
+                    className={`tab tab-sm ${previewTab === 'photo' ? 'tab-active' : ''}`}
+                    onClick={() => setPreviewTab('photo')}
+                  >
+                    Preview Photo
+                  </button>
+                </div>
+              )}
+
+              {previewTab === 'photo' && previewModel.thumbnailUrl ? (
+                <div className="w-full h-96 bg-base-300 rounded-lg overflow-hidden flex items-center justify-center border border-base-content/10">
+                  <img src={previewModel.thumbnailUrl} alt={previewModel.title} className="max-h-full max-w-full object-contain" />
+                </div>
+              ) : (
+                <StlViewer fileUrl={previewModel.fileUrl} />
+              )}
 
               <div className="mt-4 flex justify-end gap-2">
-                  <button className="btn btn-sm btn-info" onClick={() => handleDownload(previewModel.fileUrl)}>Download STL</button>
-                  <button className="btn btn-sm" onClick={() => setPreviewModel(null)}>Close</button>
-           </div>
-         </div>
-       </div>
-     )}
+                <button className="btn btn-sm btn-info" onClick={() => handleDownload(previewModel.fileUrl)}>
+                  Download STL
+                </button>
+                <button className="btn btn-sm" onClick={() => setPreviewModel(null)}>
+                  Close
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
       </div>
     </div>
   );

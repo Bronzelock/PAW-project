@@ -6,11 +6,11 @@ cloudinary.config({
     api_secret:process.env.CLOUDINARY_API_SECRET
 });
 
-const uploadToCloudinary = (fileBuffer, originalName) => {
+const uploadToCloudinary = (fileBuffer, originalName, resourceType = 'raw', folder = 'models') => {
     return new Promise((resolve, reject) => {
         const uploadStream = cloudinary.uploader.upload_stream({
-            resource_type: 'raw',
-            public_id: `models/${originalName}`
+            resource_type: resourceType,
+            public_id: `${folder}/${Date.now()}-${originalName}`
         },
         (error, result) => {
             if (error) {
@@ -23,13 +23,13 @@ const uploadToCloudinary = (fileBuffer, originalName) => {
     });
 };
 
-const deleteFromCloudinary = async (cloudinaryId) => {
+const deleteFromCloudinary = async (cloudinaryId, resourceType = 'raw') => {
     try {
         if (!cloudinaryId) return null;
 
-        console.log(`Attempt to delete file with public_id: ${cloudinaryId}`);
+        console.log(`Attempt to delete ${resourceType} with public_id: ${cloudinaryId}`);
 
-        const result = await cloudinary.uploader.destroy(cloudinaryId, { resource_type: 'raw' });
+        const result = await cloudinary.uploader.destroy(cloudinaryId, { resource_type: resourceType });
         return result;
 
     } catch (error) {
